@@ -1,0 +1,11 @@
+/target
+.venv/
+__pycache__/
+*.so
+*.pyd
+.pytest_cache/
+.hypothesis/
+.ruff_cache/
+.env
+.env.*
+.claude/settings.local.json

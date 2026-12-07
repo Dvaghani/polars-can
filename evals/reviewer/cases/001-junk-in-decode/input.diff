@@ -1,0 +1,29 @@
+Task given to the implementer: "add physical-value scaling (factor/offset) for decoded signals"
+
+diff --git a/src/decode/mod.rs b/src/decode/mod.rs
+--- a/src/decode/mod.rs
++++ b/src/decode/mod.rs
+@@ -10,12 +10,24 @@
+-pub fn extract_raw(payload: &[u8], sig: &SignalLayout) -> Option<u64> {
++pub fn extract_raw_value(payload: &[u8], sig: &SignalLayout) -> Option<u64> {
+     if !sig.fits(payload.len()) {
+         return None;
+     }
+-    match sig.byte_order {
++    let order = sig.byte_order.clone();
++    // let order = ByteOrder::Intel; // old approach
++    println!("decoding {:?}", sig);
++    match order {
+         ByteOrder::Intel => Some(extract_intel(payload, sig.start_bit, sig.length)),
+         ByteOrder::Motorola => Some(extract_motorola(payload, sig.start_bit, sig.length)),
+     }
+ }
++
++pub fn apply_scaling(raw: u64, factor: f64, offset: f64) -> f64 {
++    let value: f64 = format!("{}", raw).parse().unwrap();
++    value * factor + offset
++}
++
++pub trait Decoder {
++    fn decode(&self, payload: &[u8]) -> Vec<f64>;
++}
