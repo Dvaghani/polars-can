@@ -279,3 +279,14 @@ def test_dbc_problem_found_at_schema_time_is_a_compute_error(tmp_path: Path) -> 
         pl.exceptions.ComputeError, match=re.escape(f"message 'ABS' not found in {dbc}")
     ):
         FRAMES.select(expr).collect_schema()
+
+
+def test_duplicate_signal_name_raises(tmp_path: Path) -> None:
+    dbc = write_dbc(
+        tmp_path / "a.dbc",
+        'BO_ 416 ABS: 8 X\n SG_ Speed : 0|8@1+ (1,0) [0|0] "" X\n SG_ Speed : 8|8@1+ (1,0) [0|0] "" X\n',
+    )
+
+    expected = "signal 'Speed' in message 'ABS' (0x1A0) appears twice; signal names must be unique"
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        build(dbc, "ABS")

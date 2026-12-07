@@ -6,31 +6,23 @@ Rewritten (not appended) at the end of every session with `/handoff`.
 Updated: 2026-12-07
 
 ## State
-- Phases 0–4a done and pushed: debug builds shrunk (D-025), DBC side verified (72 Rust tests, 24 pytest).
-- `pc.decode(data, *, id, dbc, message, is_extended=None)` exists: DBC/message errors raise at build time,
-  `collect_schema()` gives the Struct of Float64 fields, but collecting errors ("not implemented yet (Phase 4b)").
-- Placeholder `pc._payload_len` still in `src/expr.rs` (delete in 4b).
-- Disk after 4a: `target/` 2.1 GB, 9.1 GB free.
+- Phases 0–4b done: `pc.decode` decodes rows into a Struct of Float64 fields (SPEC row table fully tested).
+- Tests: 79 Rust, 58 pytest. Placeholder `_payload_len` deleted.
+- Disk after 4b: `target/` 3.1 GB, 8.1 GB free.
 
 ## Done last session
-- Phase 0: `[profile.dev]` line tables only, deps without debug info (D-025).
-- Phase 4a verified: `scripts/check.sh` green, reviewer: no blocking findings. D-022 notes the shared `.so` cache.
+- Phase 0 (`9789cbf`), 4a (`8515f1e`, CI green), 4b (this commit).
+- 4b: `decode` body in `src/expr.rs`; pure `frame_matches` in `src/decode/mod.rs`; duplicate signal names rejected;
+  `check_message` returns signal names → kwarg `signals` (D-027); polars integer dtype features (D-026);
+  edge-case ordering D-028. cantools 45.3.1 cross-check of every hand value in `tests/python/test_decode.py`:
+  ABS Speed 100.0, Temp −45.0, Counter 5 (4-byte payload: Counter missing), Engine Rpm 1000.0, Std A 7,
+  Ext B 15, Tiny Level 9 — all agree.
 
 ## Next step (one concrete task)
-Phase 4b (docs/AUTOPILOT.md: no approval wait).
-- **4b — the expression.** Replace the stub body of `decode` in `src/expr.rs`: row matching, flag bits
-  (D-019), `is_extended`, Struct output (`StructChunked::from_series`), delete the placeholder + `tests/python/test_placeholder.py`, and the
-  remaining row tests: happy path (hand-calc comments), wrong ID → null, LazyFrame + collect, other columns
-  pass through, RTR / error frame / extended RTR → null, null `is_extended` → null, short payload → that
-  signal null, errors for negative id, non-Binary data, flag disagreeing with `is_extended`.
-  Schema comes from the DBC at planning time; the body loads it again per batch. The body must check the
-  message's signal names/order match the output schema, else error `DBC file changed during the query:
-  <path>`. Test it; first check whether `collect` re-runs the output-type fn (then a rewrite between
-  `collect_schema` and `collect` would not trigger it) and find a reliable trigger.
-- Reviewer nit carried over: reject duplicate signal names in the requested message (error naming message,
-  signal, ID) with a test; the Struct would otherwise get duplicate field names.
-- Details: the body gets the checked message from `dbc::message(...)` (same cache): bare `id`, `extended`,
-  and per signal `extract_raw` args + factor/offset for `physical`. `id` column rules: SPEC + D-019.
+Phase 5 — oracle tests (docs/AUTOPILOT.md, `.claude/skills/oracle-test/SKILL.md`): hypothesis property tests vs
+cantools (single signals, multi-signal messages, short payloads), opendbc golden-file test with Parquet expected
+output, `max_examples=300`.
+- Row loop uses `ChunkedArray::get(row)` (O(chunks) per call); fine now, revisit in Phase 6 performance work.
 
 ## Open questions for the human
 - None.

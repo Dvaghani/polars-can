@@ -22,22 +22,12 @@ def decode(
     DBC file, ValueError for anything the DBC or message makes impossible to decode.
     """
     path = str(Path(dbc).resolve(strict=True))
-    check_message(path, message, is_extended is not None)
+    signals = check_message(path, message, is_extended is not None)
     args = [data, id] if is_extended is None else [data, id, is_extended]
     return register_plugin_function(
         plugin_path=_LIB,
         function_name="decode",
         args=args,
-        kwargs={"dbc": path, "message": message},
-        is_elementwise=True,
-    )
-
-
-def _payload_len(data: str | pl.Expr) -> pl.Expr:
-    """Byte length of each payload. Placeholder proving the plugin pipeline; deleted in Phase 4."""
-    return register_plugin_function(
-        plugin_path=_LIB,
-        function_name="_payload_len",
-        args=data,
+        kwargs={"dbc": path, "message": message, "signals": signals},
         is_elementwise=True,
     )

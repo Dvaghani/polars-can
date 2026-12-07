@@ -73,6 +73,31 @@ pub fn physical(raw: Raw, factor: f64, offset: f64) -> f64 {
     value * factor + offset
 }
 
+/// Whether a frame is the message with bare ID `id` and `extended` flag.
+///
+/// `can_id` follows SocketCAN (D-019): bit 31 marks an extended frame and is stripped before
+/// matching; a frame with bit 30 (RTR) or bit 29 (error frame) never matches. With `is_extended`,
+/// the frame's extended flag must equal `extended` too, and a `can_id` with bit 31 set while
+/// `is_extended` is false is an error.
+pub fn frame_matches(
+    can_id: u32,
+    is_extended: Option<bool>,
+    id: u32,
+    extended: bool,
+) -> Result<bool, String> {
+    if can_id & 0x6000_0000 != 0 {
+        return Ok(false);
+    }
+    let flagged = can_id & 0x8000_0000 != 0;
+    if flagged && is_extended == Some(false) {
+        return Err(format!(
+            "id {can_id:#X} has the extended flag (bit 31) set but is_extended is false"
+        ));
+    }
+    let kind_matches = is_extended.is_none_or(|is_extended| is_extended == extended);
+    Ok(can_id & 0x1FFF_FFFF == id && kind_matches)
+}
+
 #[cfg(test)]
 mod tests {
     use super::ByteOrder::{Intel, Motorola};
@@ -368,5 +393,63 @@ mod tests {
         // u64::MAX = 2^64 - 1 needs 64 significant bits; Float64 has 53, so it rounds to 2^64.
         // 2^64 * 1 + 0 = 2^64 = 18446744073709551616.0
         assert_eq!(physical(Unsigned(u64::MAX), 1.0, 0.0), 2f64.powi(64));
+    }
+
+    // ---- frame_matches(can_id, is_extended, id, extended)
+
+    #[test]
+    fn bare_id_matches_message_with_that_id() {
+        // 0x1A0 standard frame, message 0x1A0 standard
+        assert_eq!(frame_matches(0x1A0, None, 0x1A0, false), Ok(true));
+    }
+
+    #[test]
+    fn other_id_does_not_match() {
+        assert_eq!(frame_matches(0x1A1, None, 0x1A0, false), Ok(false));
+    }
+
+    #[test]
+    fn extended_flag_is_stripped_before_matching() {
+        // 0x98FEF100 = 0x80000000 | 0x18FEF100
+        assert_eq!(
+            frame_matches(0x98FE_F100, None, 0x18FE_F100, true),
+            Ok(true)
+        );
+    }
+
+    #[test]
+    fn rtr_and_error_frames_never_match() {
+        // 0x40000000 RTR, 0x20000000 error frame, 0xC0000000 extended RTR; each | 0x1A0
+        for can_id in [0x4000_01A0, 0x2000_01A0, 0xC000_01A0] {
+            assert_eq!(
+                frame_matches(can_id, None, 0x1A0, false),
+                Ok(false),
+                "{can_id:#X}"
+            );
+            assert_eq!(
+                frame_matches(can_id, Some(false), 0x1A0, false),
+                Ok(false),
+                "{can_id:#X}"
+            );
+        }
+    }
+
+    #[test]
+    fn with_is_extended_the_frame_kind_must_match_too() {
+        // Standard message 0x4F: a standard frame 0x4F matches, an extended frame 0x4F does not.
+        assert_eq!(frame_matches(0x4F, Some(false), 0x4F, false), Ok(true));
+        assert_eq!(frame_matches(0x4F, Some(true), 0x4F, false), Ok(false));
+        assert_eq!(frame_matches(0x8000_004F, Some(true), 0x4F, true), Ok(true));
+    }
+
+    #[test]
+    fn extended_flag_with_is_extended_false_is_an_error() {
+        assert_eq!(
+            frame_matches(0x8000_004F, Some(false), 0x4F, false),
+            Err(
+                "id 0x8000004F has the extended flag (bit 31) set but is_extended is false"
+                    .to_string()
+            )
+        );
     }
 }

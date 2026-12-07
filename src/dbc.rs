@@ -210,6 +210,9 @@ fn find_message(
     let mut signals = Vec::with_capacity(dbc_message.signals.len());
     for signal in &dbc_message.signals {
         let at = format!("signal '{}' in {at}", signal.name);
+        if signals.iter().any(|s: &Signal| s.name == signal.name) {
+            return Err(format!("{at} appears twice; signal names must be unique"));
+        }
         if signal.multiplexer_indicator != MultiplexIndicator::Plain {
             return Err(format!(
                 "{at} is multiplexed; multiplexed signals are not supported"
@@ -571,6 +574,16 @@ mod tests {
         assert_eq!(
             check_err(body, "ABS"),
             "signal 'Speed' in message 'ABS' (0x1A0) does not fit a 2-byte payload: start bit 8, length 16"
+        );
+    }
+
+    #[test]
+    fn duplicate_signal_name_is_an_error() {
+        let body = "BO_ 416 ABS: 8 X\n SG_ Speed : 0|8@1+ (1,0) [0|0] \"\" X\n \
+                    SG_ Speed : 8|8@1+ (1,0) [0|0] \"\" X\n";
+        assert_eq!(
+            check_err(body, "ABS"),
+            "signal 'Speed' in message 'ABS' (0x1A0) appears twice; signal names must be unique"
         );
     }
 

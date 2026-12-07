@@ -124,3 +124,24 @@ polars gets the `dtype-struct` feature for the Struct output dtype.
 ## D-025 Smaller debug builds — accepted (2026-12-07)
 `[profile.dev]` keeps only line tables for our crate and no debug info for dependencies: polars' full debug info
 filled the disk (`target/` reached 11 GB). Backtraces still show file and line for our code.
+
+## D-026 Every integer `id` dtype — accepted (2026-12-07)
+polars is built with `default-features = false`, so Int8/Int16/Int128 and UInt8/UInt16/UInt128 columns made the
+plugin panic. The `dtype-i8`, `dtype-i16`, `dtype-i128`, `dtype-u8`, `dtype-u16`, `dtype-u128` features fix it.
+`Cargo.lock` gains ~100 entries (reqwest, object_store, …) that are optional crates behind polars' weak `?`
+features; `cargo tree --target all` lists the same 244 compiled crates before and after, so nothing new is built.
+
+## D-027 Output fields fixed when `pc.decode` is called — accepted (2026-12-07)
+`check_message` returns the message's signal names and `pc.decode` passes them as the `signals` kwarg. The output
+Struct uses them. The output-type fn and the body load the DBC again (cache, D-022) and raise
+`DBC file changed during the query: <path>` if the signal names or order differ, so a DBC edited between building
+and collecting (or mid-query) never yields fields that disagree with the schema. `collect` does re-run the
+output-type fn, so the Python test hits that path; a Rust test drives the body's check directly.
+
+## D-028 Row and message edge cases — accepted (2026-12-07)
+- A row with any null input (`id`, `data`, or a given `is_extended`) is a null struct before any other check, so a
+  flagged `id` that disagrees with `is_extended` raises only on rows that are otherwise complete.
+- An RTR or error frame (bit 30/29) is a null struct even when its bit 31 disagrees with `is_extended`.
+- Two signals with the same name in the requested message are an error naming the signal, message and ID: the
+  Struct cannot hold duplicate fields (polars would reject it with an error that names no signal).
+- `id` values above 0xFFFFFFFF, and literals (`pl.lit`) passed as `id`/`data`, are errors naming the message.
