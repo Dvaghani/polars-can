@@ -1,4 +1,4 @@
-"""Benchmark: pc.decode vs a cantools per-frame loop (SPEC "Performance target", D-012).
+"""Benchmark: pc.decode vs a cantools per-frame loop.
 
 Run with a release build: `uv run maturin develop --release && uv run --no-sync python bench/bench_decode.py`
 (`--no-sync` keeps uv from reinstalling the package over the release build).

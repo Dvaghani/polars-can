@@ -85,7 +85,7 @@ pub fn physical(raw: Raw, factor: f64, offset: f64) -> f64 {
 
 /// Whether a frame is the message with bare ID `id` and `extended` flag.
 ///
-/// `can_id` follows SocketCAN (D-019): bit 31 marks an extended frame and is stripped before
+/// `can_id` follows SocketCAN (`linux/can.h`): bit 31 marks an extended frame and is stripped before
 /// matching; a frame with bit 30 (RTR) or bit 29 (error frame) never matches. With `is_extended`,
 /// the frame's extended flag must equal `extended` too, and a `can_id` with bit 31 set while
 /// `is_extended` is false is an error.

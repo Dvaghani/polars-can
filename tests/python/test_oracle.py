@@ -1,4 +1,4 @@
-"""Property tests: polars-can decodes exactly like cantools (SPEC "Correctness", D-003).
+"""Property tests: polars-can decodes exactly like cantools.
 
 Layouts are built as cantools objects and checked by cantools with `strict=True`; the DBC text
 comes from `db.as_dbc_string()`. Every DBC gets its own file name, so the path + mtime cache never

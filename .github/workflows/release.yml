@@ -1,6 +1,9 @@
-# Wheels for every platform polars 2.2.0 ships (D-030), one abi3 wheel each, plus an sdist.
+# Wheels for every platform polars 2.2.0 ships, one abi3 wheel each, plus an sdist.
 # Adapted from `maturin generate-ci github` (maturin 1.16.0).
 # workflow_dispatch: build and test only. Tag v*: build, test, publish to PyPI (trusted publishing).
+# One-time setup before the first tag: on pypi.org add a pending trusted publisher (project polars-can,
+# owner Dvaghani, repo polars-can, workflow release.yml, environment pypi), and create the GitHub
+# environment `pypi` in the repo settings.
 name: Release
 
 on:
@@ -70,7 +73,7 @@ jobs:
         platform:
           - runner: macos-15-intel
             target: x86_64
-          - runner: macos-15
+          - runner: macos-latest
             target: aarch64
     steps:
       - uses: actions/checkout@v7
@@ -113,7 +116,7 @@ jobs:
             wheels: wheels-linux-x86_64-auto
           - runner: ubuntu-24.04-arm
             wheels: wheels-linux-aarch64-auto
-          - runner: macos-15
+          - runner: macos-latest
             wheels: wheels-macos-aarch64
           - runner: macos-15-intel
             wheels: wheels-macos-x86_64

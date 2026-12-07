@@ -37,8 +37,6 @@ dev = ["cantools", "hypothesis", "maturin>=1.16,<2", "pytest", "ruff"]
 [tool.maturin]
 python-source = "python"
 module-name = "polars_can._polars_can"
-# Keep the agent kit and docs out of the sdist; tests/ stays (the fixtures run the tests).
-exclude = [".claude/**", ".github/**", "AGENTS.md", "CLAUDE.md", "PROMPTS.md", "START_HERE.md", "docs/**", "evals/**"]
 
 [tool.ruff]
 src = ["python"]

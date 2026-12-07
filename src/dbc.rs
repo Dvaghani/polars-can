@@ -34,7 +34,7 @@ pub struct Message {
 }
 
 /// A parsed DBC file: can-dbc's AST plus each `BO_` line's (name, raw ID), since can-dbc
-/// truncates unflagged IDs to 16 bits (D-014).
+/// truncates unflagged IDs to 16 bits.
 struct Parsed {
     dbc: Dbc,
     raw_ids: Vec<(String, u32)>,
@@ -48,7 +48,7 @@ struct CacheEntry {
 
 static CACHE: LazyLock<Mutex<HashMap<PathBuf, CacheEntry>>> = LazyLock::new(Mutex::default);
 
-/// Loads the DBC at `path` (parsed once per process, D-022) and checks message `name` for decoding.
+/// Loads the DBC at `path` (parsed once per process) and checks message `name` for decoding.
 pub fn message(path: &Path, name: &str, has_is_extended: bool) -> Result<Message, String> {
     let parsed = load(path)?;
     find_message(&parsed, path, name, has_is_extended)
@@ -130,7 +130,7 @@ fn raw_bo_ids(text: &str) -> Vec<(String, u32)> {
 
 /// Splits a raw DBC `BO_` ID into (bare ID, extended). `None` if bit 30 or 29 is set: not a CAN
 /// frame (e.g. `VECTOR__INDEPENDENT_SIG_MSG`). Bit 31 flags an extended ID; an unflagged ID above
-/// 0x7FF cannot be standard, so it is extended too (D-015).
+/// 0x7FF cannot be standard, so it is extended too.
 fn frame_id(raw: u32) -> Option<(u32, bool)> {
     if raw & 0x6000_0000 != 0 {
         return None;
@@ -139,7 +139,7 @@ fn frame_id(raw: u32) -> Option<(u32, bool)> {
     Some((bare, raw & 0x8000_0000 != 0 || bare > 0x7FF))
 }
 
-/// Finds message `name` and checks every v0.1 restriction (SPEC "DBC loading and errors").
+/// Finds message `name` and checks every v0.1 restriction.
 fn find_message(
     parsed: &Parsed,
     path: &Path,

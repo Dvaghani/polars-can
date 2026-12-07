@@ -1,4 +1,4 @@
-"""Row-level behavior of `pc.decode` on collect (SPEC "Row-level behavior", "Extended IDs").
+"""Row-level behavior of `pc.decode` on collect.
 
 Expected values are hand-calculated and cross-checked with cantools 45.3.1.
 """

@@ -7,7 +7,7 @@ mod expr;
 #[global_allocator]
 static ALLOC: PolarsAllocator = PolarsAllocator::new();
 
-/// Python module `polars_can._polars_can`: checks run when `pc.decode` is called (D-024).
+/// Python module `polars_can._polars_can`: checks run when `pc.decode` is called.
 #[pyo3::pymodule]
 mod _polars_can {
     use std::path::PathBuf;

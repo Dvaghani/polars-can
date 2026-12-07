@@ -35,4 +35,13 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
       - run: uv sync --locked --python ${{ matrix.python }}
       - run: uv run --no-sync maturin develop
-      - run: uv run --no-sync pytest -q
+      - name: "pytest (temporary: tail goes to an annotation to debug a macOS crash)"
+        shell: bash
+        run: |
+          set +e
+          uv run --no-sync pytest -v -p no:cacheprovider > pytest.log 2>&1
+          status=$?
+          if [ $status -ne 0 ]; then
+            python3 -c "s=open('pytest.log', errors='replace').read()[-6000:]; print('::error title=pytest tail::' + s.replace('%','%25').replace('\r','').replace('\n','%0A'))"
+          fi
+          exit $status
