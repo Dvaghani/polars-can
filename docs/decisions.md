@@ -95,8 +95,18 @@ Why: logs from SocketCAN tools store raw `can_id`; erroring on these rows would 
 ## D-020 Scripts load `~/.cargo/env` when present — accepted (2026-12-07)
 Hook shells don't have `~/.cargo/bin` on PATH, so `check.sh` and `format.sh` source rustup's `~/.cargo/env` if the file exists (no-op in CI).
 
-## D-021 Decode core API — proposed (2026-12-07)
+## D-021 Decode core API — accepted (2026-12-07)
 `src/decode/mod.rs`: `ByteOrder { Intel, Motorola }` (DBC `@1`/`@0`), `Raw { Unsigned(u64), Signed(i64) }` (exact up to
 64 bits), `extract_raw(payload, start_bit: u16, length: u8, ByteOrder, signed) -> Option<Raw>` (None = payload too
 short or length outside 1..=64; no panics), `physical(Raw, factor, offset) -> f64` as `raw * factor + offset`
 (two roundings like cantools, no `mul_add`). Plain per-bit loop; optimise only after the Phase 6 benchmark.
+
+## D-022 DBC cache — accepted (2026-12-07)
+Each DBC is parsed once per process. `pc.decode` resolves `dbc` to an absolute path in Python; the Rust cache is keyed
+by that path and reused while the file's mtime AND size are unchanged, else the file is parsed again.
+The `#[pymodule]` check function and the expression call the same Rust load + validate code and share the cache.
+Known limitation: a rewrite within the same mtime tick that keeps the same file size is not noticed.
+
+## D-023 `serde` dependency — accepted (2026-12-07)
+`serde` with `derive`, added in Phase 4 to deserialize the expression kwargs (`dbc`, `message`); pyo3-polars parses
+kwargs with `serde::Deserialize` (`pyo3-polars/src/derive.rs`, `_parse_kwargs`). Already a transitive dependency.

@@ -13,7 +13,7 @@ git status --porcelain | grep -Eq '\.(rs|py|toml)$' || exit 0  # docs-only turn
 
 if ! out="$(scripts/check.sh 2>&1)"; then
   {
-    echo "scripts/check.sh failed. Fix the cause. Do not weaken, skip or delete tests."
+    echo "scripts/check.sh failed. If you are deliberately waiting for the human to approve tests on stub bodies, say so and stop; do not implement. Otherwise fix the cause. Do not weaken, skip or delete tests."
     printf '%s\n' "$out" | tail -n 60
   } >&2
   exit 2
