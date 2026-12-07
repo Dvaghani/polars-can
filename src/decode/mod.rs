@@ -23,6 +23,10 @@ pub enum Raw {
 ///
 /// `start_bit` and `length` (in bits) are as written in the DBC. Returns `None` if the payload is
 /// too short to hold every bit of the signal, or if `length` is outside 1..=64.
+///
+/// The bytes the signal spans (at most 9) are read as one integer, then shifted and masked:
+/// little-endian for Intel, big-endian for Motorola, where bit 0 of a byte is followed by bit 7
+/// of the next byte.
 pub fn extract_raw(
     payload: &[u8],
     start_bit: u16,
@@ -33,28 +37,34 @@ pub fn extract_raw(
     if !(1..=64).contains(&length) {
         return None;
     }
-    let mut bits: u64 = 0;
-    let mut pos = usize::from(start_bit);
-    for i in 0..length {
-        let byte = payload.get(pos / 8)?;
-        let bit = u64::from((byte >> (pos % 8)) & 1);
-        match order {
-            ByteOrder::Intel => {
-                // LSB first: the i-th bit read is value bit i.
-                bits |= bit << i;
-                pos += 1;
+    let start = usize::from(start_bit);
+    let length_bits = usize::from(length);
+    let first_byte = start / 8;
+    let bits = match order {
+        ByteOrder::Intel => {
+            // Bits start..start+length, counted LSB first through the bytes.
+            let last_byte = (start + length_bits - 1) / 8;
+            let mut window: u128 = 0;
+            for (i, byte) in payload.get(first_byte..=last_byte)?.iter().enumerate() {
+                window |= u128::from(*byte) << (8 * i);
             }
-            ByteOrder::Motorola => {
-                // MSB first: shift in from the right. After bit 0 of a byte comes bit 7 of the next.
-                bits = (bits << 1) | bit;
-                if pos % 8 == 0 {
-                    pos += 15;
-                } else {
-                    pos -= 1;
-                }
-            }
+            window >> (start % 8)
         }
-    }
+        ByteOrder::Motorola => {
+            // Counted MSB first through the bytes, the start bit sits at position 7 - start % 8 of
+            // its byte; the signal takes the next `length` positions.
+            let msb = first_byte * 8 + 7 - start % 8;
+            let last_byte = (msb + length_bits - 1) / 8;
+            let mut window: u128 = 0;
+            for byte in payload.get(first_byte..=last_byte)? {
+                window = (window << 8) | u128::from(*byte);
+            }
+            let window_bits = 8 * (last_byte - first_byte + 1);
+            window >> (window_bits - (7 - start % 8) - length_bits)
+        }
+    };
+    // Truncating to u64 keeps the low 64 bits; the mask keeps the signal's `length` bits.
+    let bits = (bits as u64) & (u64::MAX >> (64 - length_bits));
     if !signed {
         return Some(Raw::Unsigned(bits));
     }
@@ -451,5 +461,85 @@ mod tests {
                     .to_string()
             )
         );
+    }
+
+    // ---- extract_raw equals a plain bit-by-bit walk
+
+    /// The Phase 3 implementation: reads one bit at a time (reference for the test below).
+    fn extract_raw_bit_by_bit(
+        payload: &[u8],
+        start_bit: u16,
+        length: u8,
+        order: ByteOrder,
+        signed: bool,
+    ) -> Option<Raw> {
+        if !(1..=64).contains(&length) {
+            return None;
+        }
+        let mut bits: u64 = 0;
+        let mut pos = usize::from(start_bit);
+        for i in 0..length {
+            let byte = payload.get(pos / 8)?;
+            let bit = u64::from((byte >> (pos % 8)) & 1);
+            match order {
+                Intel => {
+                    bits |= bit << i;
+                    pos += 1;
+                }
+                Motorola => {
+                    bits = (bits << 1) | bit;
+                    if pos % 8 == 0 {
+                        pos += 15;
+                    } else {
+                        pos -= 1;
+                    }
+                }
+            }
+        }
+        if !signed {
+            return Some(Unsigned(bits));
+        }
+        let unused = 64 - u32::from(length);
+        Some(Signed(((bits << unused) as i64) >> unused))
+    }
+
+    #[test]
+    fn extract_raw_equals_bit_by_bit_walk_for_every_layout() {
+        // xorshift64: fixed pseudo-random payloads of every length 0..=10.
+        let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut payloads = vec![
+            vec![0xFF; 10],
+            vec![0x00; 10],
+            vec![0x80; 10],
+            vec![0x01; 10],
+        ];
+        for len in 0..=10 {
+            for _ in 0..4 {
+                let payload = (0..len)
+                    .map(|_| {
+                        state ^= state << 13;
+                        state ^= state >> 7;
+                        state ^= state << 17;
+                        state as u8
+                    })
+                    .collect();
+                payloads.push(payload);
+            }
+        }
+        for payload in &payloads {
+            for start in 0..=80u16 {
+                for length in 0..=65u8 {
+                    for order in [Intel, Motorola] {
+                        for signed in [false, true] {
+                            assert_eq!(
+                                extract_raw(payload, start, length, order, signed),
+                                extract_raw_bit_by_bit(payload, start, length, order, signed),
+                                "{payload:02X?} start {start} length {length} {order:?} signed {signed}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 }

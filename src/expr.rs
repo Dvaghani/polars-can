@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
-use pyo3_polars::export::polars_arrow::bitmap::Bitmap;
+use pyo3_polars::export::polars_arrow::bitmap::MutableBitmap;
 use serde::Deserialize;
 
 use crate::dbc;
@@ -107,44 +107,57 @@ fn decode_frames(inputs: &[Series], kwargs: &DecodeKwargs) -> PolarsResult<Serie
     let payloads = data.binary()?;
     let is_extended = rest.first().map(|s| s.bool()).transpose()?;
 
-    let mut values: Vec<Vec<Option<f64>>> = vec![Vec::with_capacity(len); message.signals.len()];
-    let mut valid = Vec::with_capacity(len);
-    for row in 0..len {
-        let ext = is_extended.map(|ext| ext.get(row));
-        let frame = match (ids.get(row), payloads.get(row), ext) {
-            (Some(can_id), Some(payload), None | Some(Some(_))) => {
-                let ext = ext.flatten();
-                frame_matches(can_id, ext, message.id, message.extended)
-                    .map_err(|e| polars_err!(ComputeError: "{at}: {e}"))?
-                    .then_some(payload)
-            }
-            _ => None,
+    // Rows that are not the message stay 0.0 with a cleared validity bit, i.e. null.
+    let n_signals = message.signals.len();
+    let mut values = vec![vec![0.0; len]; n_signals];
+    let mut valid = vec![MutableBitmap::from_len_zeroed(len); n_signals];
+    let mut row_valid = MutableBitmap::from_len_zeroed(len);
+    // Iterate the Arrow chunks directly: ChunkedArray::iter is a boxed iterator.
+    let ids = ids.downcast_iter().flat_map(|chunk| chunk.iter());
+    let payloads = payloads.downcast_iter().flat_map(|chunk| chunk.iter());
+    let mut is_extended = is_extended.map(|ext| ext.downcast_iter().flat_map(|chunk| chunk.iter()));
+    for (row, (can_id, payload)) in ids.zip(payloads).enumerate() {
+        // None: no is_extended column; Some(None): this row's is_extended is null.
+        let ext = is_extended.as_mut().map(|ext| ext.next().flatten());
+        let (Some(&can_id), Some(payload), None | Some(Some(_))) = (can_id, payload, ext) else {
+            continue;
         };
-        valid.push(frame.is_some());
-        for (signal, column) in message.signals.iter().zip(values.iter_mut()) {
-            column.push(frame.and_then(|payload| {
-                let raw = extract_raw(
-                    payload,
-                    signal.start_bit,
-                    signal.length,
-                    signal.order,
-                    signal.signed,
-                )?;
-                Some(physical(raw, signal.factor, signal.offset))
-            }));
+        if !frame_matches(can_id, ext.flatten(), message.id, message.extended)
+            .map_err(|e| polars_err!(ComputeError: "{at}: {e}"))?
+        {
+            continue;
+        }
+        row_valid.set(row, true);
+        for (i, signal) in message.signals.iter().enumerate() {
+            let raw = extract_raw(
+                payload,
+                signal.start_bit,
+                signal.length,
+                signal.order,
+                signal.signed,
+            );
+            if let Some(raw) = raw {
+                values[i][row] = physical(raw, signal.factor, signal.offset);
+                valid[i].set(row, true);
+            }
         }
     }
 
     let fields: Vec<Series> = message
         .signals
         .iter()
-        .zip(values)
-        .map(|(signal, column)| {
-            Float64Chunked::from_slice_options(signal.name.as_str().into(), &column).into_series()
+        .zip(values.into_iter().zip(valid))
+        .map(|(signal, (values, valid))| {
+            Float64Chunked::from_vec_validity(
+                signal.name.as_str().into(),
+                values,
+                Some(valid.into()),
+            )
+            .into_series()
         })
         .collect();
     let decoded = StructChunked::from_series(data.name().clone(), len, fields.iter())?
-        .with_outer_validity(Some(Bitmap::from_iter(valid)));
+        .with_outer_validity(Some(row_valid.into()));
     Ok(decoded.into_series())
 }
 
