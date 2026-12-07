@@ -79,6 +79,7 @@ the whole file. Such errors must say the parse failed in can-dbc (with its messa
 cdylib `_polars_can`, maturin module `polars_can._polars_can`, `python-source = "python"`; Python finds the `.so`
 via `register_plugin_function(plugin_path=<package dir>)`. No `#[pymodule]` yet (maturin warns; harmless).
 `#[polars_expr]` nests the original fn inside the FFI wrapper, so logic lives in a plain fn the tests can call.
+Update (Phase 4a): the `#[pymodule]` now exists, see D-024.
 
 ## D-018 Dependencies and CI — accepted (2026-12-07)
 Runtime: polars, pyo3, pyo3-polars (Rust); polars (Python). Dev: cantools, hypothesis, maturin, pytest, ruff.
@@ -106,10 +107,19 @@ Each DBC is parsed once per process. `pc.decode` resolves `dbc` to an absolute p
 by that path and reused while the file's mtime AND size are unchanged, else the file is parsed again.
 The `#[pymodule]` check function and the expression call the same Rust load + validate code and share the cache.
 Known limitation: a rewrite within the same mtime tick that keeps the same file size is not noticed.
+The Python import and the polars plugin load the same `.so` path, so they share one copy of the cache. Correctness
+does not depend on that: both paths run the same code, a second copy would only parse the file once more.
 
 ## D-023 `serde` dependency — accepted (2026-12-07)
 `serde` with `derive`, added in Phase 4 to deserialize the expression kwargs (`dbc`, `message`); pyo3-polars parses
 kwargs with `serde::Deserialize` (`pyo3-polars/src/derive.rs`, `_parse_kwargs`). Already a transitive dependency.
+
+## D-024 Build-time checks via `#[pymodule]` — accepted (2026-12-07)
+`#[pymodule] mod _polars_can` exports `check_message(dbc, message, has_is_extended)`; `pc.decode` calls it after
+`Path(dbc).resolve(strict=True)` (missing file → `FileNotFoundError`). DBC/message problems → `ValueError`; the
+expression's output-type fn calls the same `dbc::message` and returns them as `ComputeError` on collect.
+Text: UTF-8 (leading BOM skipped), else cp1252 like cantools. A message with no signals is an error.
+polars gets the `dtype-struct` feature for the Struct output dtype.
 
 ## D-025 Smaller debug builds — accepted (2026-12-07)
 `[profile.dev]` keeps only line tables for our crate and no debug info for dependencies: polars' full debug info

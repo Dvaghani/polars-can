@@ -11,9 +11,11 @@ name = "_polars_can"
 crate-type = ["cdylib"]
 
 [dependencies]
-polars = { version = "0.55", default-features = false }
+can-dbc = "=10.0.0"
+polars = { version = "0.55", default-features = false, features = ["dtype-struct"] }
 pyo3 = { version = "0.29", features = ["abi3-py311"] }
 pyo3-polars = { version = "0.28", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
 
 [profile.dev]
 debug = "line-tables-only"
