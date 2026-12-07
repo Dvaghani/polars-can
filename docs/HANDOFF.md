@@ -6,23 +6,23 @@ Rewritten (not appended) at the end of every session with `/handoff`.
 Updated: 2026-12-07
 
 ## State
-- Phases 0–4b done: `pc.decode` decodes rows into a Struct of Float64 fields (SPEC row table fully tested).
-- Tests: 79 Rust, 58 pytest. Placeholder `_payload_len` deleted.
-- Disk after 4b: `target/` 3.1 GB, 8.1 GB free.
+- Phases 0–5 done and pushed. `pc.decode` decodes rows into a Struct of Float64 fields; oracle (hypothesis vs
+  cantools) and opendbc golden tests pass.
+- Tests: 79 Rust, 68 pytest. Disk after Phase 5: `target/` 3.1 GB, 8.1 GB free.
 
 ## Done last session
-- Phase 0 (`9789cbf`), 4a (`8515f1e`, CI green), 4b (this commit).
-- 4b: `decode` body in `src/expr.rs`; pure `frame_matches` in `src/decode/mod.rs`; duplicate signal names rejected;
-  `check_message` returns signal names → kwarg `signals` (D-027); polars integer dtype features (D-026);
-  edge-case ordering D-028. cantools 45.3.1 cross-check of every hand value in `tests/python/test_decode.py`:
-  ABS Speed 100.0, Temp −45.0, Counter 5 (4-byte payload: Counter missing), Engine Rpm 1000.0, Std A 7,
-  Ext B 15, Tiny Level 9 — all agree.
+- Phase 0 (`9789cbf`), 4a (`8515f1e`), 4b (`bc3def9`): CI green on each.
+- Phase 5: `tests/python/test_oracle.py` (single, multi-signal, short payloads, 64-bit; D-029),
+  `tests/python/test_golden.py` + `tests/fixtures/` (opendbc `toyota_prius_2010_pt.dbc`, `vw_mqb.dbc`, commit
+  `7ee5b97b`, MIT; `make_golden.py`, `golden/*.parquet`). No disagreement with cantools.
+- 4b cantools cross-check of every hand value in `tests/python/test_decode.py`: ABS Speed 100.0, Temp −45.0,
+  Counter 5 (4-byte payload: Counter missing), Engine Rpm 1000.0, Std A 7, Ext B 15, Tiny Level 9 — all agree.
 
 ## Next step (one concrete task)
-Phase 5 — oracle tests (docs/AUTOPILOT.md, `.claude/skills/oracle-test/SKILL.md`): hypothesis property tests vs
-cantools (single signals, multi-signal messages, short payloads), opendbc golden-file test with Parquet expected
-output, `max_examples=300`.
-- Row loop uses `ChunkedArray::get(row)` (O(chunks) per call); fine now, revisit in Phase 6 performance work.
+Phase 6 — performance, benchmark, README (docs/AUTOPILOT.md). `bench/bench_decode.py` with a generated DBC
+(20 messages × 10 signals), 1M and 10M frames, vs a cantools loop; `uv run maturin develop --release`;
+`cargo clean --release` afterwards. Target ≥ 20× (D-012). Then `README.md`.
+- Row loop uses `ChunkedArray::get(row)` (O(chunks) per call) and walks bits per row; candidates for Phase 6.
 
 ## Open questions for the human
 - None.

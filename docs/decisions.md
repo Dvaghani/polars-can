@@ -145,3 +145,16 @@ output-type fn, so the Python test hits that path; a Rust test drives the body's
 - Two signals with the same name in the requested message are an error naming the signal, message and ID: the
   Struct cannot hold duplicate fields (polars would reject it with an error that names no signal).
 - `id` values above 0xFFFFFFFF, and literals (`pl.lit`) passed as `id`/`data`, are errors naming the message.
+
+## D-029 Oracle and golden tests — accepted (2026-12-07)
+- `tests/python/test_oracle.py`: hypothesis vs cantools 45.3.1, `max_examples=300` locally and in CI. Each signal's
+  start bit is drawn where a signal of its length fits 8 bytes (in its byte order's bit sequence), with lengths
+  biased to edges up to 64; uniform start/length almost never fit long signals and tripped hypothesis'
+  `filter_too_much` on fresh CI databases. Multi-signal messages add signals one at a time (3 tries each) and keep
+  one only if cantools (`strict=True`) still accepts the message, so cantools decides validity (e.g. overlaps).
+  Short payloads compare with `decode(..., allow_truncated=True)`: a signal cantools leaves out must be null.
+  A fixed test covers 64-bit signals in both byte orders, signed and unsigned. 30 fresh seeds: no failures.
+- Golden files: opendbc `toyota_prius_2010_pt.dbc` (Motorola) and `vw_mqb.dbc` (Intel), see `tests/fixtures/README.md`.
+  `vw_mqbevo.dbc` was the first choice but cantools refuses to load it (unflagged IDs above 0x7FF, which D-015 reads
+  as extended), so it can't be the oracle there. cantools loads with `sort_signals=None` to keep DBC signal order.
+- No disagreement with cantools found. No new dev dependency.
