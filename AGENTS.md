@@ -14,11 +14,13 @@ Mission, scope, API: `docs/SPEC.md`. Current state and next step: `docs/HANDOFF.
 - All checks: `scripts/check.sh` (fmt, clippy, cargo test, ruff, pytest). Must pass before you say "done".
 - Rust tests only: `cargo test`
 - Python tests only: `uv run pytest -q`
-- Benchmark: `uv run python bench/bench_decode.py`
+- Benchmark: `uv run maturin develop --release && uv run --no-sync python bench/bench_decode.py`, then `cargo clean --release`
 
 ## Layout
 - `src/decode/` — pure Rust: bit extraction, scaling. No Polars types here.
+- `src/dbc.rs` — DBC loading, caching and checks of the requested message. No Polars types here.
 - `src/expr.rs` — Polars expression glue only. No decode logic here.
+- `bench/` — benchmark against cantools (`bench/bench_decode.py`).
 - `python/polars_can/` — thin Python API (registration + type hints). No logic.
 - Rust unit tests live in-file under `#[cfg(test)]`. Python tests in `tests/python/`.
 - `tests/fixtures/` — small public DBC files and logs. Each file < 1 MB.

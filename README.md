@@ -9,7 +9,7 @@ Polars expression written in Rust.
 pip install polars-can
 ```
 
-Requires Python ≥ 3.11 and polars ≥ 2.2.
+Requires Python ≥ 3.11 and polars ≥ 2.2 (tested with polars 2.2.0).
 
 ## Example
 
@@ -34,7 +34,7 @@ Rows that are not the message are null. Other columns pass through untouched.
 
 - **`id`**: any integer dtype. Flag bits follow SocketCAN `can_id`. Bit 31 (extended frame) is
   stripped before matching, so bare and flagged 29-bit IDs both match. Frames with bit 30 (RTR) or
-  bit 29 (error frame) never match. A negative ID is an error.
+  bit 29 (error frame) never match. A negative ID or one above 0xFFFFFFFF is an error.
 - **`data`**: Binary. Convert other dtypes like this:
   - `List[UInt8]`: `pl.col("data").cast(pl.Binary)`
   - `Array[UInt8, n]`: `pl.col("data").cast(pl.List(pl.UInt8)).cast(pl.Binary)`
@@ -80,6 +80,9 @@ uv run maturin develop --release && uv run --no-sync python bench/bench_decode.p
   Other messages in the same DBC still decode.
 - **Shared bare IDs**: without `is_extended`, a standard and an extended frame with the same bare ID
   cannot be told apart.
+- **DBC parser**: DBCs are parsed with [can-dbc](https://github.com/oxibus/can-dbc), which fails on a few
+  valid files (e.g. hexadecimal multiplexer switch values). The error then names the file and says
+  can-dbc failed.
 
 Out of scope for v0.1:
 - multiplexing, CAN FD, IEEE float signals, value tables/enums
@@ -102,4 +105,5 @@ Out of scope for v0.1:
 
 ## License
 
-Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
+Licensed under either of [MIT](https://github.com/Dvaghani/polars-can/blob/main/LICENSE-MIT) or
+[Apache-2.0](https://github.com/Dvaghani/polars-can/blob/main/LICENSE-APACHE), at your option.

@@ -70,7 +70,7 @@ jobs:
         platform:
           - runner: macos-15-intel
             target: x86_64
-          - runner: macos-14
+          - runner: macos-15
             target: aarch64
     steps:
       - uses: actions/checkout@v7
@@ -113,7 +113,7 @@ jobs:
             wheels: wheels-linux-x86_64-auto
           - runner: ubuntu-24.04-arm
             wheels: wheels-linux-aarch64-auto
-          - runner: macos-14
+          - runner: macos-15
             wheels: wheels-macos-aarch64
           - runner: macos-15-intel
             wheels: wheels-macos-x86_64
@@ -147,6 +147,12 @@ jobs:
     permissions:
       id-token: write
     steps:
+      - uses: actions/checkout@v7
+      - name: Tag must match the package version
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
+          test "${GITHUB_REF_NAME#v}" = "$version" || { echo "tag $GITHUB_REF_NAME != version $version"; exit 1; }
       - uses: actions/download-artifact@v8
         with:
           pattern: wheels-*

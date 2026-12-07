@@ -15,4 +15,5 @@ First release.
 
 Limitations: multiplexed signals, IEEE float signals and CAN FD messages raise an error. Float64 output loses
 precision for raw values above 2^53. Without `is_extended`, a standard and an extended frame with the same bare ID
-cannot be told apart.
+cannot be told apart. A few valid DBCs fail to parse in can-dbc (e.g. hexadecimal multiplexer switch values).
+Tested with polars 2.2.0.

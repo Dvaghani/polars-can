@@ -16,8 +16,8 @@ physical value = raw × factor + offset.
 
 ## Input contract
 A DataFrame or LazyFrame with these columns (names are free, they are passed to `pc.decode`):
-- `id`: any integer dtype, cast to UInt32. The full UInt32 range is accepted; only a negative value is
-  an error on collect. Flag bits follow SocketCAN `can_id` (`linux/can.h`):
+- `id`: any integer dtype, cast to UInt32. The full UInt32 range is accepted; a negative value or one above
+  0xFFFFFFFF is an error on collect, and so is a literal (`pl.lit`) instead of a column (D-028). Flag bits follow SocketCAN `can_id` (`linux/can.h`):
   - bit 31 (0x80000000, `CAN_EFF_FLAG`): extended frame. Stripped before matching, from the column and
     from the DBC, so both log export styles (bare 29-bit ID or flagged ID) match.
   - bit 30 (0x40000000, `CAN_RTR_FLAG`, remote frame) or bit 29 (0x20000000, `CAN_ERR_FLAG`, error frame):
@@ -70,7 +70,7 @@ Phase 4 tests cover every row, including an RTR frame, an error frame, an extend
 
 ## DBC loading and errors
 - Any valid real-world DBC loads, including files with multiplexed messages, CAN FD messages,
-  IEEE float signals and standard/extended ID collisions. Only the requested message is checked.
+  IEEE float signals and standard/extended ID collisions, except DBCs that can-dbc cannot parse (D-016). Only the requested message is checked.
 - Invalid DBC syntax → Python exception naming the file and the problem.
 - `message` not in the DBC → exception naming the message and the file.
 - The requested message uses an unsupported feature → exception naming the message, the signal,
@@ -103,7 +103,7 @@ J1939, ARXML, live bus access, GUI. No clamping or validation against DBC min/ma
 
 ## Performance target
 At least 20× faster than a cantools per-frame decode loop on 10M frames on a laptop.
-Confirm or revise after the Phase 6 benchmark.
+Met: 41–49× in the Phase 6 benchmark (D-012).
 
 ## License
 MIT OR Apache-2.0 (see `docs/decisions.md` D-001).
@@ -113,10 +113,3 @@ MIT OR Apache-2.0 (see `docs/decisions.md` D-001).
 - v0.2 multiplexing, CAN FD, IEEE float signals, value tables → Categorical
 - v0.3 `scan_blf`, `scan_asc`, `scan_candump`
 - v0.4 J1939, helpers to align signals that arrive at different rates
-
-## Open questions (Phase 2)
-- DBC parser crate: dbc-rs or can-dbc. It must load DBCs with multiplexing, CAN FD and `SIG_VALTYPE_`
-  without failing, and expose each message's extended flag.
-- How to parse each DBC once per process instead of once per batch.
-- How to raise DBC/message errors when the expression is built (Python-side call into Rust at
-  `pc.decode` time) rather than on `collect`.

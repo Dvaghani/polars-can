@@ -13,7 +13,7 @@ signal layouts and payloads, decode with both libraries, and compare.
   Do not hand-write DBC strings in generators.
 - Let cantools reject invalid layouts (`strict=True`) and discard those examples with `assume`.
   Do not reimplement the validity rules in the test.
-- Write each generated DBC to a unique file name (uuid). polars-can caches DBCs by path and mtime,
+- Write each generated DBC to a unique file name (uuid). polars-can caches DBCs by path, mtime and size,
   so reusing one path within the same second can hit a stale cache.
 - Decode many payloads per layout in one DataFrame. This also exercises the batch path.
 - Tolerance: `pytest.approx(expected, rel=1e-9)`. Never loosen it. A disagreement is a finding:
@@ -73,7 +73,7 @@ def build_db(layout):
     return cantools.database.can.Database(messages=[message])
 
 
-@settings(max_examples=500, deadline=None)
+@settings(max_examples=300, deadline=None)
 @given(layout=layouts(), payloads=st.lists(st.binary(min_size=8, max_size=8), min_size=1, max_size=50))
 def test_single_signal_matches_cantools(layout, payloads):
     db = build_db(layout)

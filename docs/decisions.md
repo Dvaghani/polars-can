@@ -176,5 +176,6 @@ arm64 and x86_64, Windows x64 and arm64; musllinux wheels are built but not test
 run in Alpine containers). Publishing runs only on `v*` tags, with PyPI trusted publishing (`environment: pypi`,
 `id-token: write`, no tokens). Actions: checkout@v7, setup-python@v7, PyO3/maturin-action@v1, upload-artifact@v7,
 download-artifact@v8, pypa/gh-action-pypi-publish@release/v1 (all checked with `git ls-remote`).
+Runners: macos-15 (arm64) and macos-15-intel (x86_64); `macos-14` is retired ("configuration not supported").
 `pyproject.toml` uses `license = "MIT OR Apache-2.0"` with `license-files`; no `License ::` classifiers, since PEP 639
 forbids them next to a license expression. Python classifiers 3.11–3.14; CI tests 3.11 and 3.14 on all three OSes.
