@@ -110,3 +110,7 @@ Known limitation: a rewrite within the same mtime tick that keeps the same file 
 ## D-023 `serde` dependency — accepted (2026-12-07)
 `serde` with `derive`, added in Phase 4 to deserialize the expression kwargs (`dbc`, `message`); pyo3-polars parses
 kwargs with `serde::Deserialize` (`pyo3-polars/src/derive.rs`, `_parse_kwargs`). Already a transitive dependency.
+
+## D-025 Smaller debug builds — accepted (2026-12-07)
+`[profile.dev]` keeps only line tables for our crate and no debug info for dependencies: polars' full debug info
+filled the disk (`target/` reached 11 GB). Backtraces still show file and line for our code.

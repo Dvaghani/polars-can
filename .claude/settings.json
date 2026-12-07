@@ -1,9 +1,43 @@
 {
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
   "permissions": {
-    "deny": [
-      "Bash(git push:*)",
+    "allow": [
+      "Bash(scripts/check.sh)",
+      "Bash(cargo:*)",
+      "Bash(uv:*)",
+      "Bash(maturin:*)",
+      "Bash(rg:*)",
+      "Bash(df:*)",
+      "Bash(du:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git add:*)",
       "Bash(git commit:*)",
+      "Bash(git push origin main)",
+      "Bash(git ls-remote:*)",
+      "Bash(gh run:*)",
+      "Bash(gh workflow:*)"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --tags:*)",
+      "Bash(git push origin v:*)",
+      "Bash(git tag:*)",
       "Bash(git reset --hard:*)",
+      "Bash(git config:*)",
+      "Bash(git commit --no-verify:*)",
+      "Bash(git commit -n:*)",
+      "Bash(gh release:*)",
+      "Bash(maturin publish:*)",
+      "Bash(maturin upload:*)",
+      "Bash(uv publish:*)",
+      "Bash(twine:*)",
       "Bash(rm -rf:*)",
       "Read(./.env)",
       "Read(./.env.*)"
@@ -14,14 +48,21 @@
       {
         "matcher": "Edit|MultiEdit|Write",
         "hooks": [
-          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/hooks/format.sh" }
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/hooks/format.sh"
+          }
         ]
       }
     ],
     "Stop": [
       {
         "hooks": [
-          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/hooks/stop_check.sh", "timeout": 600 }
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/hooks/stop_check.sh",
+            "timeout": 600
+          }
         ]
       }
     ]
