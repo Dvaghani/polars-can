@@ -9,7 +9,6 @@ name: Release
 on:
   workflow_dispatch:
   push:
-    branches: [main]  # temporary: one verification run without gh; removed in the next commit
     tags:
       - "v*"
 
