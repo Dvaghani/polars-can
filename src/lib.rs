@@ -1,11 +1,14 @@
-use pyo3_polars::PolarsAllocator;
-
 pub mod dbc;
 pub mod decode;
 mod expr;
 
+// Not on macOS: the first allocation makes PolarsAllocator look up polars' allocator through
+// `Python::attach`, which locks a std Mutex; on macOS that lock allocates, re-enters the
+// allocator and overflows the stack at import. The system allocator is safe there: buffers
+// handed to polars carry their own release callbacks (Arrow C Data Interface).
+#[cfg(not(target_os = "macos"))]
 #[global_allocator]
-static ALLOC: PolarsAllocator = PolarsAllocator::new();
+static ALLOC: pyo3_polars::PolarsAllocator = pyo3_polars::PolarsAllocator::new();
 
 /// Python module `polars_can._polars_can`: checks run when `pc.decode` is called.
 #[pyo3::pymodule]
