@@ -6,9 +6,30 @@ build-backend = "maturin"
 name = "polars-can"
 version = "0.1.0"
 description = "Decode raw CAN frames into signal columns with a DBC file, as a Polars expression plugin"
+readme = "README.md"
 license = "MIT OR Apache-2.0"
+license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
+authors = [{ name = "Dhruvit Vaghani" }]
+keywords = ["can", "can-bus", "dbc", "polars", "automotive"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering",
+]
 requires-python = ">=3.11"
 dependencies = ["polars>=2.2"]
+
+[project.urls]
+Homepage = "https://github.com/Dvaghani/polars-can"
+Repository = "https://github.com/Dvaghani/polars-can"
+Issues = "https://github.com/Dvaghani/polars-can/issues"
 
 [dependency-groups]
 dev = ["cantools", "hypothesis", "maturin>=1.16,<2", "pytest", "ruff"]

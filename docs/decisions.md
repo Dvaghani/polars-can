@@ -166,3 +166,15 @@ output-type fn, so the Python test hits that path; a Rust test drives the body's
   `vw_mqbevo.dbc` was the first choice but cantools refuses to load it (unflagged IDs above 0x7FF, which D-015 reads
   as extended), so it can't be the oracle there. cantools loads with `sort_signals=None` to keep DBC signal order.
 - No disagreement with cantools found. No new dev dependency.
+
+## D-030 Wheel platforms and packaging — accepted (2026-12-07)
+polars 2.2.0 is pure Python; its native code ships as `polars-runtime-32` 2.2.0, with abi3 wheels for: manylinux
+x86_64 and aarch64, musllinux x86_64 and aarch64, macOS x86_64 (10.12+) and arm64 (11.0+), Windows x86_64 and arm64
+(PyPI file list checked 2026-12-07). `.github/workflows/release.yml` builds one `abi3-py311` wheel for each of these
+8 platforms plus an sdist. Built wheels are installed into a fresh venv and tested on ubuntu x86_64 and aarch64, macOS
+arm64 and x86_64, Windows x64 and arm64; musllinux wheels are built but not tested (GitHub's JavaScript actions do not
+run in Alpine containers). Publishing runs only on `v*` tags, with PyPI trusted publishing (`environment: pypi`,
+`id-token: write`, no tokens). Actions: checkout@v7, setup-python@v7, PyO3/maturin-action@v1, upload-artifact@v7,
+download-artifact@v8, pypa/gh-action-pypi-publish@release/v1 (all checked with `git ls-remote`).
+`pyproject.toml` uses `license = "MIT OR Apache-2.0"` with `license-files`; no `License ::` classifiers, since PEP 639
+forbids them next to a license expression. Python classifiers 3.11–3.14; CI tests 3.11 and 3.14 on all three OSes.
