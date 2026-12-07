@@ -94,3 +94,9 @@ Why: logs from SocketCAN tools store raw `can_id`; erroring on these rows would 
 
 ## D-020 Scripts load `~/.cargo/env` when present — accepted (2026-12-07)
 Hook shells don't have `~/.cargo/bin` on PATH, so `check.sh` and `format.sh` source rustup's `~/.cargo/env` if the file exists (no-op in CI).
+
+## D-021 Decode core API — proposed (2026-12-07)
+`src/decode/mod.rs`: `ByteOrder { Intel, Motorola }` (DBC `@1`/`@0`), `Raw { Unsigned(u64), Signed(i64) }` (exact up to
+64 bits), `extract_raw(payload, start_bit: u16, length: u8, ByteOrder, signed) -> Option<Raw>` (None = payload too
+short or length outside 1..=64; no panics), `physical(Raw, factor, offset) -> f64` as `raw * factor + offset`
+(two roundings like cantools, no `mul_add`). Plain per-bit loop; optimise only after the Phase 6 benchmark.
