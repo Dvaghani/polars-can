@@ -73,7 +73,8 @@ jobs:
         platform:
           - runner: macos-15-intel
             target: x86_64
-          - runner: macos-latest
+          # Cross-compiled: macOS arm64 runners are often unavailable; the wheel is tested on one below.
+          - runner: macos-15-intel
             target: aarch64
     steps:
       - uses: actions/checkout@v7
