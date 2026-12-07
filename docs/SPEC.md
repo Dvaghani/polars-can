@@ -16,10 +16,12 @@ physical value = raw × factor + offset.
 
 ## Input contract
 A DataFrame or LazyFrame with these columns (names are free, they are passed to `pc.decode`):
-- `id`: any integer dtype, cast to UInt32.
-  - A negative value or a value > 0x9FFFFFFF is an error on collect.
-  - The extended-ID flag 0x80000000 is stripped before matching, from the column and from the DBC.
-    Both log export styles (bare 29-bit ID or flagged ID) therefore match.
+- `id`: any integer dtype, cast to UInt32. The full UInt32 range is accepted; only a negative value is
+  an error on collect. Flag bits follow SocketCAN `can_id` (`linux/can.h`):
+  - bit 31 (0x80000000, `CAN_EFF_FLAG`): extended frame. Stripped before matching, from the column and
+    from the DBC, so both log export styles (bare 29-bit ID or flagged ID) match.
+  - bit 30 (0x40000000, `CAN_RTR_FLAG`, remote frame) or bit 29 (0x20000000, `CAN_ERR_FLAG`, error frame):
+    the row carries no signal data and never matches → null struct.
   - A non-integer dtype is an error that names the dtype.
 - `is_extended` (optional): Boolean, true for 29-bit frames. See "Extended IDs".
 - `data`: Binary payload. Any other dtype is an error that names the dtype and gives the conversion:
@@ -61,6 +63,10 @@ pc.decode(
 | `id` does not match `message` | Null struct |
 | `id` or `data` is null | Null struct |
 | `is_extended` given and null | Null struct |
+| `id` has bit 30 (RTR) or bit 29 (error frame) set, flagged extended or not | Null struct |
+
+Phase 4 tests cover every row, including an RTR frame, an error frame, an extended RTR frame
+(0xC0000000 | id) and a null `is_extended`.
 
 ## DBC loading and errors
 - Any valid real-world DBC loads, including files with multiplexed messages, CAN FD messages,
@@ -73,7 +79,8 @@ pc.decode(
   message length > 8 bytes (CAN FD), a signal that does not fit the message length.
 - Never return wrong values: anything we cannot decode exactly is an error, not a guess.
 - DBC and message errors are raised as early as possible: when the expression is built
-  (`pc.decode(...)` call), at the latest on `collect`. Data errors (bad `id` values) are raised on `collect`.
+  (`pc.decode(...)` call), at the latest on `collect`. Data errors (negative `id`, flag disagreeing with
+  `is_extended`) are raised on `collect`.
 - Error messages follow `docs/taste.md`.
 
 ## Correctness

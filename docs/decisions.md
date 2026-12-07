@@ -23,7 +23,7 @@ Primary users: vehicle/HiL log engineers (Parquet, CI). Secondary: racing teams,
 v0.1: classic CAN, one message per call, non-multiplexed integer signals, Intel + Motorola, signed/unsigned,
 raw × factor + offset. IEEE float signals are a v0.1 non-goal and move to v0.2.
 
-## D-006 `id` input and extended IDs — accepted (2026-12-07)
+## D-006 `id` input and extended IDs — superseded by D-019 (2026-12-07)
 Any integer dtype → UInt32; negative or > 0x9FFFFFFF is an error. The 0x80000000 flag is stripped on both sides.
 Optional `is_extended` Boolean column: if given, match on (bare ID, is_extended) exactly; a flagged `id` must agree.
 Std/ext collisions in a DBC never fail loading; only decoding a colliding message without `is_extended` errors.
@@ -54,3 +54,43 @@ Raised when the expression is built if possible, at the latest on collect. Never
 
 ## D-012 Performance target — accepted (2026-12-07)
 ≥ 20× faster than a cantools per-frame loop on 10M frames on a laptop. Revisit after the Phase 6 benchmark.
+
+## D-013 Toolchain versions — accepted (2026-12-07)
+Rust: polars 0.55, pyo3-polars 0.28 (derive), pyo3 0.29 with `abi3-py311` (one wheel per OS); edition 2024.
+Python: `polars>=2.2`, `requires-python>=3.11`, maturin `>=1.16,<2`. Only polars 2.2.0 is tested.
+Why: Rust crates lag Python polars (last crate release 2026-08), but polars checks only the plugin FFI version:
+polars-ffi 0.55.2 exports 0.1 and polars main accepts FFI major 0 (`polars-plan/.../function_expr/plugin.rs`).
+
+## D-014 DBC parser: can-dbc — accepted (2026-12-07)
+can-dbc 10.0.0 (MIT OR Apache-2.0), pinned `=10.0.0` when added in Phase 3/4. Parses 120/120 opendbc and 89/90
+cantools test DBCs. dbc-rs rejected: skips `SIG_VALTYPE_` and fails whole files on overlap/min>max/caps (46/120).
+can-dbc validates nothing, so we validate the requested message ourselves (length 1–64, fits the message, start bit).
+can-dbc truncates unflagged IDs to u16 (`message_id.rs:51`), so we read raw `BO_` IDs ourselves as the source of truth.
+
+## D-015 Unflagged DBC IDs above 0x7FF are extended — accepted (2026-12-07)
+Real DBCs (e.g. opendbc `vw_mqbevo.dbc`, `0x12dd54a7`) write extended IDs without the 0x80000000 flag.
+An unflagged ID above 0x7FF cannot be standard, so it is treated as extended.
+
+## D-016 Known limitation: can-dbc parse failures — accepted (2026-12-07)
+can-dbc fails on some valid DBCs, e.g. hexadecimal multiplexer switch values (oxibus/can-dbc#90), which fails
+the whole file. Such errors must say the parse failed in can-dbc (with its message), not that the DBC is invalid.
+
+## D-017 Plugin layout — accepted (2026-12-07)
+cdylib `_polars_can`, maturin module `polars_can._polars_can`, `python-source = "python"`; Python finds the `.so`
+via `register_plugin_function(plugin_path=<package dir>)`. No `#[pymodule]` yet (maturin warns; harmless).
+`#[polars_expr]` nests the original fn inside the FFI wrapper, so logic lives in a plain fn the tests can call.
+
+## D-018 Dependencies and CI — accepted (2026-12-07)
+Runtime: polars, pyo3, pyo3-polars (Rust); polars (Python). Dev: cantools, hypothesis, maturin, pytest, ruff.
+CI: ubuntu-latest runs `scripts/check.sh` with actions/checkout@v7, dtolnay/rust-toolchain@stable,
+Swatinem/rust-cache@v2, astral-sh/setup-uv@v10.4.2 (setup-uv publishes no `v10` major tag; checked via `git ls-remote`).
+
+## D-019 `id` flag bits follow SocketCAN — accepted (2026-12-07)
+Any integer dtype → UInt32; the full UInt32 range is accepted, only negative values are an error.
+Bits follow SocketCAN `can_id` (`linux/can.h`: `CAN_EFF_FLAG` 0x80000000, `CAN_RTR_FLAG` 0x40000000,
+`CAN_ERR_FLAG` 0x20000000; bits 0–28 = ID). Bit 31 is stripped as before (D-006 matching rules otherwise unchanged).
+Rows with bit 30 (RTR) or bit 29 (error frame) set never match → null struct; they carry no signal data.
+Why: logs from SocketCAN tools store raw `can_id`; erroring on these rows would make real logs undecodable.
+
+## D-020 Scripts load `~/.cargo/env` when present — accepted (2026-12-07)
+Hook shells don't have `~/.cargo/bin` on PATH, so `check.sh` and `format.sh` source rustup's `~/.cargo/env` if the file exists (no-op in CI).

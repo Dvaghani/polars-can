@@ -1,0 +1,16 @@
+[package]
+name = "polars-can"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Decode raw CAN frames into signal columns with a DBC file, as a Polars expression plugin"
+publish = false
+
+[lib]
+name = "_polars_can"
+crate-type = ["cdylib"]
+
+[dependencies]
+polars = { version = "0.55", default-features = false }
+pyo3 = { version = "0.29", features = ["abi3-py311"] }
+pyo3-polars = { version = "0.28", features = ["derive"] }
