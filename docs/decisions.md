@@ -55,11 +55,12 @@ Raised when the expression is built if possible, at the latest on collect. Never
 ## D-012 Performance target — accepted (2026-12-07)
 ≥ 20× faster than a cantools per-frame loop on 10M frames on a laptop. Revisit after the Phase 6 benchmark.
 Result (Phase 6, `bench/bench_decode.py`, release build; i5-10500H, 12 logical cores, 15 GiB, Linux, polars 2.2.0,
-cantools 45.3.1): all 20 messages × 10 signals, one `select` per message: 2.4M frames/s at 1M and 10M frames vs
-cantools 53k frames/s (measured on 1M, scaled for 10M) → 45×. Target met. Two changes got there: `extract_raw` reads
-the bytes a signal spans as one integer (an exhaustive test checks it against the old bit-by-bit walk), and the row
+cantools 45.3.1): all 20 messages × 10 signals, one `select` per message: 2.4–2.9M frames/s at 1M and 10M frames vs
+cantools 53–59k frames/s (measured on 1M, scaled for 10M) → 41–49× over three runs. Target met. Two changes got there: `extract_raw` reads
+the bytes a signal spans as one integer (a test compares it with the old bit-by-bit walk for start bits 0–80, lengths 0–65, both byte orders,
+signed and unsigned, and payloads of 0–10 bytes), and the row
 loop iterates Arrow chunks directly and fills `Vec<f64>` + validity bitmaps instead of `ChunkedArray::get(row)` and
-`Vec<Option<f64>>` (the latter was most of the gain: 6× → 45×). The floor is writing the output: every message
+`Vec<Option<f64>>` (the latter was most of the gain: 6× → 41–49×). The floor is writing the output: every message
 produces a full-length Struct (10 × 8 bytes per row).
 
 ## D-013 Toolchain versions — accepted (2026-12-07)

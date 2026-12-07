@@ -10,6 +10,7 @@ frames never hold all 20 columns (16 GB) at once. cantools is measured on 1M fra
 linearly for 10M: its loop would take minutes and hold ~6 GB of Python dicts.
 """
 
+import math
 import os
 import platform
 import random
@@ -82,6 +83,26 @@ def generate_frames(rng: random.Random, n: int) -> pl.DataFrame:
     )
 
 
+def check_same_output(
+    df: pl.DataFrame, db: cantools.database.can.Database, dbc: Path
+) -> None:
+    """Both sides must agree before anything is timed (the oracle tests cover this in depth)."""
+    by_id = {m.frame_id: m for m in db.messages}
+    for msg in db.messages:
+        got = df.select(pc.decode("data", id="id", dbc=dbc, message=msg.name))["data"]
+        for row, (can_id, payload) in enumerate(zip(df["id"], df["data"], strict=True)):
+            if by_id[can_id] is not msg:
+                assert got[row] is None
+                continue
+            want = msg.decode(payload, decode_choices=False)
+            for name, value in got[row].items():
+                assert math.isclose(value, want[name], rel_tol=1e-9, abs_tol=0), (
+                    msg.name,
+                    row,
+                    name,
+                )
+
+
 def time_polars_can(df: pl.DataFrame, dbc: Path, names: list[str]) -> float:
     df.head(1).select(
         pc.decode("data", id="id", dbc=dbc, message=names[0])
@@ -143,6 +164,7 @@ def main() -> None:
         f"DBC: {MESSAGES} messages x {SIGNALS} signals; decoding all {MESSAGES} messages\n"
     )
 
+    check_same_output(generate_frames(rng, 10_000), db, dbc)
     df = generate_frames(rng, CANTOOLS_FRAMES)
     cantools_rate = CANTOOLS_FRAMES / time_cantools(df, db)
     print(

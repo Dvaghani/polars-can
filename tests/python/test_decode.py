@@ -338,3 +338,28 @@ def test_literal_id_raises(vehicle: Path) -> None:
         ),
     ):
         df.select(pc.decode("data", id=pl.lit(0x1A0), dbc=vehicle, message="ABS"))
+
+
+def test_chunked_input_with_is_extended_keeps_rows_aligned(colliding: Path) -> None:
+    schema = {"id": pl.UInt32, "data": pl.Binary, "ext": pl.Boolean}
+    parts = [
+        pl.DataFrame(
+            {"id": [0x4F, None], "data": [SEVENS] * 2, "ext": [False, False]},
+            schema=schema,
+        ),
+        pl.DataFrame(
+            {
+                "id": [0x4F, 0x4F, 0x4F],
+                "data": [SEVENS] * 3,
+                "ext": [None, True, False],
+            },
+            schema=schema,
+        ),
+    ]
+    df = pl.concat(parts, rechunk=False)
+
+    out = df.select(
+        pc.decode("data", id="id", dbc=colliding, message="Std", is_extended="ext")
+    )
+
+    assert out["data"].to_list() == [{"A": 7.0}, None, None, None, {"A": 7.0}]
